@@ -136,6 +136,29 @@ button[type='submit']:disabled { opacity: 0.6; cursor: progress; }
 .legend li { display: flex; align-items: center; gap: 6px; }
 .legend i { width: 10px; height: 10px; border-radius: 50%; }
 
+.weather {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: grid;
+  gap: 8px;
+  width: min(330px, calc(100% - 70px)); /* leave room for the zoom buttons */
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 0.85rem;
+}
+.weather .segmented { grid-template-columns: repeat(4, 1fr); }
+.weather .segmented button { padding: 5px 0; background: none; border: 0; cursor: pointer; }
+.weather .segmented button[aria-pressed='true'] { background: var(--ink); color: #fff; }
+.weather input[type='range'] { height: auto; padding: 0; border: 0; background: none; accent-color: var(--blue); }
+.scale { display: flex; align-items: flex-end; gap: 2px; }
+.scale li { display: grid; flex: 1; gap: 2px; }
+.scale li:last-child { text-align: right; color: var(--muted); }
+.scale i { height: 8px; }
+.link { padding: 0; background: none; border: 0; color: var(--blue); text-decoration: underline; cursor: pointer; }
+
 .endpoint { padding: 2px 8px; background: var(--ink); color: #fff; border-radius: 3px; font-weight: 700; font-size: 0.85rem; }
 .maplibregl-popup-content { font-family: inherit; font-size: 0.9rem; padding: 12px 16px; }
 .maplibregl-popup-content strong { display: block; margin-bottom: 4px; }

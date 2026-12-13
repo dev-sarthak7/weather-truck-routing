@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Focus, Plan } from '../api'
 import { RISK, RISK_LEVELS } from '../risk'
 import { checkpointPopup } from './checkpointPopup'
+import WeatherLayer from './WeatherLayer'
 
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
 const SELECTED = '#0b4f9c'
@@ -90,8 +91,8 @@ function addLayers(map: maplibregl.Map) {
 
 export default function RouteMap({ plan, selectedId, focus, onSelect, onFocus }: Props) {
   const container = useRef<HTMLDivElement>(null)
-  const mapRef = useRef<maplibregl.Map | null>(null)
-  const [ready, setReady] = useState(false)
+  const [map, setMap] = useState<maplibregl.Map | null>(null) // set once the style has loaded
+  const selected = plan?.routes.find((route) => route.id === selectedId)
 
   // Map event handlers are registered once, so they read the latest props from here.
   const latest = useRef({ onSelect, onFocus })
@@ -107,12 +108,11 @@ export default function RouteMap({ plan, selectedId, focus, onSelect, onFocus }:
       zoom: 3.6,
       attributionControl: { customAttribution: 'Routes by TomTom, weather by Open-Meteo' },
     })
-    mapRef.current = map
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
 
     map.on('load', () => {
       addLayers(map)
-      setReady(true)
+      setMap(map)
     })
     map.on('click', 'route-hit', (event) => latest.current.onSelect(String(event.features![0].properties.id)))
     map.on('click', 'checkpoints', (event) => {
@@ -125,26 +125,25 @@ export default function RouteMap({ plan, selectedId, focus, onSelect, onFocus }:
     }
 
     return () => {
-      setReady(false)
+      setMap(null)
       map.remove()
     }
   }, [])
 
   // Selection only swaps the data; the map itself is never rebuilt.
   useEffect(() => {
-    const map = mapRef.current
-    if (!ready || !map) return
+    if (!map) return
     map.getSource<GeoJSONSource>('routes')!.setData(plan ? routeFeatures(plan, selectedId) : EMPTY)
     map.getSource<GeoJSONSource>('checkpoints')!.setData(plan ? checkpointFeatures(plan, selectedId) : EMPTY)
-  }, [ready, plan, selectedId])
+  }, [map, plan, selectedId])
 
   useEffect(() => {
-    const map = mapRef.current
-    if (!ready || !map || !plan) return
+    if (!map || !plan) return
 
     const bounds = new maplibregl.LngLatBounds()
     plan.routes.forEach((route) => route.geometry.forEach((point) => bounds.extend(point)))
-    map.fitBounds(bounds, { padding: 56, duration: 700 })
+    // the extra space at the top keeps routes clear of the weather controls
+    map.fitBounds(bounds, { padding: { top: 215, right: 56, bottom: 72, left: 56 }, duration: 700 })
 
     const markers = [plan.origin, plan.destination].map((place, i) => {
       const element = document.createElement('div')
@@ -156,14 +155,13 @@ export default function RouteMap({ plan, selectedId, focus, onSelect, onFocus }:
         .addTo(map)
     })
     return () => markers.forEach((marker) => marker.remove())
-  }, [ready, plan])
+  }, [map, plan])
 
   // The popup follows `focus`, whether it was set from the map or the checkpoint list.
   useEffect(() => {
-    const map = mapRef.current
     const route = plan?.routes.find((r) => r.id === focus?.routeId)
     const checkpoint = focus && route?.checkpoints[focus.index]
-    if (!ready || !map || !route || !checkpoint) return
+    if (!map || !route || !checkpoint) return
 
     const position: [number, number] = [checkpoint.lon, checkpoint.lat]
     const popup = new maplibregl.Popup({ offset: 10, maxWidth: '260px', closeOnClick: false })
@@ -178,11 +176,12 @@ export default function RouteMap({ plan, selectedId, focus, onSelect, onFocus }:
       popup.off('close', close)
       popup.remove()
     }
-  }, [ready, plan, focus])
+  }, [map, plan, focus])
 
   return (
     <div className="map">
       <div ref={container} className="map-canvas" />
+      {map && plan && selected && <WeatherLayer map={map} route={selected} departure={plan.departure} />}
       <ul className="legend" aria-label="Risk levels">
         {RISK_LEVELS.map((level) => (
           <li key={level}>

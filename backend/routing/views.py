@@ -4,10 +4,11 @@ from rest_framework.response import Response
 
 from . import tomtom
 from .assessment import AssessedRoute, Checkpoint, assess_routes
+from .corridor import corridor_forecast
 from .geo import haversine_miles, simplify
 from .planner import ROUTES_WANTED, plan_routes
 from .recommend import explain, rank, recommend
-from .serializers import PlanRequestSerializer
+from .serializers import CorridorRequestSerializer, PlanRequestSerializer
 from .weather import WeatherError
 
 
@@ -102,3 +103,15 @@ def plan(request: Request) -> Response:
         "routes": [_route(a) for a in assessed],
         "warnings": warnings,
     })
+
+
+@api_view(["POST"])
+def corridor(request: Request) -> Response:
+    serializer = CorridorRequestSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    data = serializer.validated_data
+
+    try:
+        return Response(corridor_forecast(data["geometry"], data["departure"]))
+    except WeatherError as error:
+        return _error(str(error), 502)

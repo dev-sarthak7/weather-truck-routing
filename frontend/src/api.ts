@@ -77,14 +77,42 @@ function errorMessage(body: unknown): string {
   return "The server didn't respond. Check that Django is running on port 8000."
 }
 
-export async function planTrip(trip: TripRequest): Promise<Plan> {
-  const response = await fetch('/api/routes', {
+async function post<T>(url: string, payload: unknown): Promise<T> {
+  const response = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(trip),
+    body: JSON.stringify(payload),
   }).catch(() => null)
 
   const body = await response?.json().catch(() => null)
   if (!response?.ok || !body) throw new Error(errorMessage(body))
-  return body as Plan
+  return body as T
+}
+
+export const planTrip = (trip: TripRequest) => post<Plan>('/api/routes', trip)
+
+const corridors = new WeakMap<Route, Promise<Corridor>>()
+
+/** Cached per route, so switching back to a route is instant. */
+export function loadCorridor(route: Route, departure: string): Promise<Corridor> {
+  let pending = corridors.get(route)
+  if (!pending) {
+    pending = post<Corridor>('/api/corridor', { departure, geometry: route.geometry })
+    pending.catch(() => corridors.delete(route)) // allow a retry
+    corridors.set(route, pending)
+  }
+  return pending
+}
+
+export type Variable = 'wind' | 'rain' | 'snow'
+
+export interface CorridorPoint extends Record<Variable, number[]> {
+  lat: number
+  lon: number
+}
+
+export interface Corridor {
+  spacing: number
+  times: string[]
+  points: CorridorPoint[]
 }
