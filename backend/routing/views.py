@@ -6,7 +6,7 @@ from . import tomtom
 from .assessment import AssessedRoute, Checkpoint, assess_routes
 from .geo import haversine_miles, simplify
 from .planner import ROUTES_WANTED, plan_routes
-from .recommend import rank, recommend
+from .recommend import explain, rank, recommend
 from .serializers import PlanRequestSerializer
 from .weather import WeatherError
 
@@ -98,6 +98,7 @@ def plan(request: Request) -> Response:
         "interval_miles": trip["interval_miles"],
         "recommended_route_id": best.route_id if best else None,
         "ranking": [summary.route_id for summary in rank(summaries)],
+        "reasons": explain(summaries),
         "routes": [_route(a) for a in assessed],
         "warnings": warnings,
     })

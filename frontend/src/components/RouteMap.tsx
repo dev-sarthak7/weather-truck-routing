@@ -1,7 +1,7 @@
 import type { FeatureCollection, LineString, Point } from 'geojson'
 import maplibregl, { type GeoJSONSource } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
-import type { Plan } from '../api'
+import type { Focus, Plan } from '../api'
 import { RISK, RISK_LEVELS } from '../risk'
 import { checkpointPopup } from './checkpointPopup'
 
@@ -13,7 +13,9 @@ const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
 interface Props {
   plan: Plan | null
   selectedId: string
+  focus: Focus | null
   onSelect: (id: string) => void
+  onFocus: (focus: Focus | null) => void
 }
 
 function routeFeatures(plan: Plan, selectedId: string): FeatureCollection<LineString> {
@@ -86,17 +88,16 @@ function addLayers(map: maplibregl.Map) {
   })
 }
 
-export default function RouteMap({ plan, selectedId, onSelect }: Props) {
+export default function RouteMap({ plan, selectedId, focus, onSelect, onFocus }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
-  const popup = useRef<maplibregl.Popup | null>(null)
   const [ready, setReady] = useState(false)
 
   // Map event handlers are registered once, so they read the latest props from here.
-  const latest = useRef({ plan, onSelect })
+  const latest = useRef({ onSelect, onFocus })
   useEffect(() => {
-    latest.current = { plan, onSelect }
-  }, [plan, onSelect])
+    latest.current = { onSelect, onFocus }
+  }, [onSelect, onFocus])
 
   useEffect(() => {
     const map = new maplibregl.Map({
@@ -115,16 +116,8 @@ export default function RouteMap({ plan, selectedId, onSelect }: Props) {
     })
     map.on('click', 'route-hit', (event) => latest.current.onSelect(String(event.features![0].properties.id)))
     map.on('click', 'checkpoints', (event) => {
-      const { route: routeId, index } = event.features![0].properties
-      const route = latest.current.plan?.routes.find((r) => r.id === routeId)
-      if (!route) return
-      const checkpoint = route.checkpoints[index]
-      latest.current.onSelect(route.id)
-      popup.current?.remove()
-      popup.current = new maplibregl.Popup({ offset: 10, maxWidth: '260px' })
-        .setLngLat([checkpoint.lon, checkpoint.lat])
-        .setDOMContent(checkpointPopup(route.id, checkpoint))
-        .addTo(map)
+      const { route, index } = event.features![0].properties
+      latest.current.onFocus({ routeId: String(route), index: Number(index) })
     })
     for (const layer of ['route-hit', 'checkpoints']) {
       map.on('mouseenter', layer, () => (map.getCanvas().style.cursor = 'pointer'))
@@ -162,11 +155,30 @@ export default function RouteMap({ plan, selectedId, onSelect }: Props) {
         .setLngLat([place.lon, place.lat])
         .addTo(map)
     })
-    return () => {
-      popup.current?.remove()
-      markers.forEach((marker) => marker.remove())
-    }
+    return () => markers.forEach((marker) => marker.remove())
   }, [ready, plan])
+
+  // The popup follows `focus`, whether it was set from the map or the checkpoint list.
+  useEffect(() => {
+    const map = mapRef.current
+    const route = plan?.routes.find((r) => r.id === focus?.routeId)
+    const checkpoint = focus && route?.checkpoints[focus.index]
+    if (!ready || !map || !route || !checkpoint) return
+
+    const position: [number, number] = [checkpoint.lon, checkpoint.lat]
+    const popup = new maplibregl.Popup({ offset: 10, maxWidth: '260px', closeOnClick: false })
+      .setLngLat(position)
+      .setDOMContent(checkpointPopup(route.id, checkpoint))
+      .addTo(map)
+    const close = () => latest.current.onFocus(null)
+    popup.on('close', close)
+    if (!map.getBounds().contains(position)) map.easeTo({ center: position })
+
+    return () => {
+      popup.off('close', close)
+      popup.remove()
+    }
+  }, [ready, plan, focus])
 
   return (
     <div className="map">

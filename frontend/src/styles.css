@@ -12,7 +12,7 @@
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
-ul { list-style: none; }
+ul, ol { list-style: none; }
 button, input { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
@@ -90,6 +90,32 @@ button[type='submit']:disabled { opacity: 0.6; cursor: progress; }
 .route-facts strong { font-weight: 700; }
 .arrival { grid-column: 1 / -1; color: var(--muted); }
 .recommended { grid-column: 1 / -1; font-weight: 700; color: var(--blue); }
+
+.reasons { margin-bottom: 12px; }
+.strip { display: flex; grid-column: 1 / -1; height: 10px; margin: 8px 0 4px; }
+.strip i { flex-basis: 0; }
+.exposure { display: flex; flex-wrap: wrap; column-gap: 12px; grid-column: 1 / -1; font-size: 0.85rem; }
+.exposure span, .level { display: flex; align-items: center; gap: 5px; }
+.exposure i, .level i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.route-facts { min-width: 0; }
+
+.checkpoints { margin-top: 16px; }
+.checkpoints summary { font-weight: 700; cursor: pointer; }
+.checkpoints p { margin: 6px 0; color: var(--muted); font-size: 0.85rem; }
+.checkpoints li { border-top: 1px solid var(--line); }
+.checkpoints button {
+  display: grid;
+  grid-template-columns: 4.6em 1fr 6.2em 3.8em;
+  gap: 6px;
+  width: 100%;
+  padding: 7px 4px;
+  background: none;
+  border: 0;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+.checkpoints button[aria-pressed='true'] { background: #edf3fa; }
 
 .map { position: relative; min-width: 0; min-height: 0; }
 .map-canvas { position: absolute; inset: 0; background: #e9ecee; }

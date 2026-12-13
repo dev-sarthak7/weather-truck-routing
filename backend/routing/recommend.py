@@ -55,3 +55,52 @@ def rank(routes: list[RouteSummary]) -> list[RouteSummary]:
 def recommend(routes: list[RouteSummary]) -> RouteSummary | None:
     """None means every option hits No Travel: tell the driver to delay."""
     return next((r for r in rank(routes) if r.passable), None)
+
+
+def _miles(value: float) -> str:
+    return f"{value:.0f}" if value >= 1 else f"{value:.1f}"
+
+
+def _duration(hours: float) -> str:
+    whole_hours, minutes = divmod(round(hours * 60), 60)
+    return f"{whole_hours} h {minutes} min" if whole_hours else f"{minutes} min"
+
+
+def explain(routes: list[RouteSummary]) -> list[str]:
+    """Plain sentences saying why the winner won. Empty if nothing is passable."""
+    best = recommend(routes)
+    if best is None:
+        return []
+
+    others = [r for r in rank(routes) if r != best]
+    reasons = [
+        f"Route {r.route_id} is ruled out because it hits No Travel conditions."
+        for r in others
+        if not r.passable
+    ]
+    rivals = [r for r in others if r.passable]
+    if not rivals:
+        return [f"Route {best.route_id} is the only route you can drive.", *reasons]
+
+    # Compare with the runner-up on the first rule that separates them.
+    second = rivals[0]
+    pair = f"Route {best.route_id}", f"route {second.route_id}"
+    if best.severe_miles < second.severe_miles:
+        gap = _miles(second.severe_miles - best.severe_miles)
+        reasons.append(f"{pair[0]} has {gap} fewer Severe miles than {pair[1]}.")
+    elif best.high_miles < second.high_miles:
+        gap = _miles(second.high_miles - best.high_miles)
+        reasons.append(f"{pair[0]} has {gap} fewer High miles than {pair[1]}.")
+    elif best.average_risk < second.average_risk:
+        reasons.append(
+            f"{pair[0]} has a lower average risk than {pair[1]} "
+            f"({best.average_risk:.2f} against {second.average_risk:.2f}, on a scale of 0 to 4)."
+        )
+    else:
+        reasons.append(f"{pair[0]} and {pair[1]} carry the same weather risk, so travel time decides.")
+
+    fastest = min([best, *rivals], key=lambda r: r.duration_hours)
+    if fastest != best:
+        extra = _duration(best.duration_hours - fastest.duration_hours)
+        reasons.append(f"It takes {extra} longer than route {fastest.route_id}, the fastest you can drive.")
+    return reasons

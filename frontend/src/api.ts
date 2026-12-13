@@ -35,6 +35,12 @@ export interface Place {
   lon: number
 }
 
+/** One checkpoint the user is looking at. */
+export interface Focus {
+  routeId: string
+  index: number
+}
+
 export interface Plan {
   origin: Place
   destination: Place
@@ -42,6 +48,7 @@ export interface Plan {
   interval_miles: number
   recommended_route_id: string | null
   ranking: string[]
+  reasons: string[]
   routes: Route[]
   warnings: string[]
 }
