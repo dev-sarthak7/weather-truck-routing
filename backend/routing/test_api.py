@@ -4,7 +4,7 @@ from unittest.mock import patch
 import requests
 from django.test import SimpleTestCase, override_settings
 
-from . import tomtom
+from . import tomtom, weather
 from .geo import sample, simplify
 from .planner import plan_routes
 
@@ -48,6 +48,29 @@ class Planner(SimpleTestCase):
         self.assertEqual(len(plan_routes(START, END, NOW, 20_000)), 1)
 
 
+def forecasts_with_wind(mph: float, windy=lambda lat, lon: True):
+    """Stand-in for fetch_forecasts: calm everywhere except where `windy` says."""
+
+    def fetch(points, start, end):
+        first = int(start.timestamp()) // 3600 * 3600
+        times = list(range(first, int(end.timestamp()) + 7200, 3600))
+        calm = [0] * len(times)
+        return {
+            (lat, lon): {
+                "time": times,
+                "wind_speed_10m": [mph if windy(lat, lon) else 5] * len(times),
+                "wind_gusts_10m": calm,
+                "rain": calm,
+                "showers": calm,
+                "snowfall": calm,
+                "temperature_2m": calm,
+            }
+            for lat, lon in map(weather.cell_of, points)
+        }
+
+    return fetch
+
+
 class Api(SimpleTestCase):
     def post(self, **overrides):
         body = {
@@ -63,15 +86,39 @@ class Api(SimpleTestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(set(response.json()), {"departure", "load_weight_lb"})
 
-    @patch.object(tomtom, "calculate_routes")
-    @patch.object(tomtom, "geocode")
-    def test_returns_labelled_routes(self, geocode, calculate):
-        geocode.side_effect = [tomtom.Place("Dallas, TX", START), tomtom.Place("Denver, CO", END)]
-        calculate.return_value = [road(35.0), road(36.0, 6), road(34.0, 7)]
-        data = self.post().json()
+    def plan_with(self, fetch, **overrides) -> dict:
+        places = [tomtom.Place("Dallas, TX", START), tomtom.Place("Denver, CO", END)]
+        routes = [road(35.0), road(36.0, 6), road(34.0, 7)]
+        with (
+            patch.object(tomtom, "geocode", side_effect=places),
+            patch.object(tomtom, "calculate_routes", return_value=routes),
+            patch.object(weather, "fetch_forecasts", fetch),
+        ):
+            return self.post(**overrides).json()
+
+    def test_recommends_around_the_wind(self):
+        middle_of_a = lambda lat, lon: lat == 35.0 and -99 < lon < -96
+        data = self.plan_with(forecasts_with_wind(47, middle_of_a))
         self.assertEqual([r["id"] for r in data["routes"]], ["A", "B", "C"])
         self.assertEqual(data["routes"][0]["geometry"][0], [-100.0, 35.0])
-        self.assertEqual(data["warnings"], [])
+        self.assertGreater(data["routes"][0]["summary"]["no_travel_miles"], 0)
+        self.assertEqual(data["recommended_route_id"], "B")
+
+    def test_lighter_load_downgrades_the_same_wind(self):
+        data = self.plan_with(forecasts_with_wind(47), load_weight_lb=20_000)
+        self.assertEqual(data["routes"][0]["checkpoints"][0]["risk"], "SEVERE")
+        self.assertEqual(data["recommended_route_id"], "A")
+
+    def test_no_passable_route_means_delay(self):
+        data = self.plan_with(forecasts_with_wind(60))
+        self.assertIsNone(data["recommended_route_id"])
+        self.assertIn("Delay", data["warnings"][0])
+
+    def test_last_eta_is_departure_plus_drive_time(self):
+        data = self.plan_with(forecasts_with_wind(0), interval_miles=50)
+        departure = datetime.fromisoformat(data["departure"])
+        arrival = datetime.fromisoformat(data["routes"][0]["checkpoints"][-1]["eta"])
+        self.assertAlmostEqual((arrival - departure).total_seconds(), 5 * 3600, delta=1)
 
     @override_settings(TOMTOM_API_KEY="secret-key")
     @patch.object(tomtom.requests, "get", side_effect=requests.ConnectionError("url?key=secret-key"))
