@@ -1,6 +1,8 @@
-from rest_framework.decorators import api_view
+from django.core.cache import cache
+from rest_framework.decorators import api_view, throttle_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
 
 from . import tomtom
 from .assessment import AssessedRoute, Checkpoint, assess_routes
@@ -103,6 +105,32 @@ def plan(request: Request) -> Response:
         "routes": [_route(a) for a in assessed],
         "warnings": warnings,
     })
+
+
+class PlacesThrottle(AnonRateThrottle):
+    scope = "places"
+
+
+@api_view(["GET"])
+@throttle_classes([PlacesThrottle])
+def places(request: Request) -> Response:
+    query = str(request.query_params.get("q", "")).strip()
+    if len(query) < 2:
+        return Response({"results": []})
+    if len(query) > 120:
+        return _error("Query is too long.", 400)
+
+    cache_key = f"places:v1:{query.lower()}"
+    if (cached := cache.get(cache_key)) is not None:
+        return Response({"results": cached})
+
+    try:
+        results = tomtom.suggest(query)
+    except tomtom.TomTomError as error:
+        return _error(str(error), 502)
+
+    cache.set(cache_key, results, timeout=3600)
+    return Response({"results": results})
 
 
 @api_view(["POST"])

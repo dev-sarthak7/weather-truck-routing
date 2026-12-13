@@ -126,3 +126,50 @@ class Api(SimpleTestCase):
         response = self.post()
         self.assertEqual(response.status_code, 502)
         self.assertNotIn("secret-key", response.content.decode())
+
+    def test_places_short_query_returns_empty(self):
+        response = self.client.get("/api/places?q=d")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"results": []})
+
+    @patch.object(tomtom, "_get")
+    def test_places_returns_deduplicated_suggestions(self, mock_get):
+        mock_get.return_value = {
+            "results": [
+                {
+                    "address": {
+                        "freeformAddress": "Dallas, TX",
+                        "municipality": "Dallas",
+                        "countrySecondarySubdivision": "Dallas",
+                        "countrySubdivisionName": "Texas",
+                    },
+                    "position": {"lat": 32.7767, "lon": -96.797},
+                },
+                {
+                    "address": {
+                        "freeformAddress": "Dallas, TX",
+                        "municipality": "Dallas",
+                        "countrySecondarySubdivision": "Dallas",
+                        "countrySubdivisionName": "Texas",
+                    },
+                    "position": {"lat": 32.7767, "lon": -96.797},
+                },
+                {
+                    "address": {
+                        "freeformAddress": "Dallas, OR",
+                        "municipality": "Dallas",
+                        "countrySecondarySubdivision": "Polk",
+                        "countrySubdivisionName": "Oregon",
+                    },
+                    "position": {"lat": 44.9193, "lon": -123.317},
+                },
+            ]
+        }
+        response = self.client.get("/api/places?q=Dall")
+        self.assertEqual(response.status_code, 200)
+        results = response.json()["results"]
+        self.assertEqual(len(results), 2)
+        self.assertEqual(results[0]["label"], "Dallas, TX")
+        self.assertEqual(results[0]["subtitle"], "Texas")
+        self.assertEqual(results[1]["label"], "Dallas, OR")
+        self.assertEqual(results[1]["subtitle"], "Polk County, Oregon")

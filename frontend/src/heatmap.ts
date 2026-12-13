@@ -4,48 +4,101 @@
  * with dragging.
  */
 import type { Corridor, Variable } from './api'
+import type { Theme } from './theme'
 
-type Stop = [value: number, red: number, green: number, blue: number, alpha: number]
+export type Stop = [value: number, red: number, green: number, blue: number, alpha: number]
 
-/** Darker means more. Stops sit on the thresholds used for risk. */
-export const SCALES: Record<Variable, { label: string; unit: string; stops: Stop[] }> = {
+export interface ScaleSpec {
+  label: string
+  unit: string
+  stops: Stop[]
+}
+
+/** Light-mode stops sit on the thresholds used for risk. */
+export const SCALES_LIGHT: Record<Variable, ScaleSpec> = {
   wind: {
     label: 'Wind',
     unit: 'mph',
     stops: [
-      [0, 190, 226, 222, 0.45],
-      [15, 118, 190, 186, 0.65],
-      [25, 62, 148, 168, 0.8],
-      [35, 42, 106, 160, 0.85],
-      [45, 56, 66, 140, 0.9],
-      [55, 58, 26, 100, 0.95],
+      [0, 178, 224, 220, 0.4],
+      [15, 102, 186, 188, 0.6],
+      [25, 48, 144, 172, 0.78],
+      [35, 32, 102, 168, 0.85],
+      [45, 76, 62, 152, 0.9],
+      [55, 114, 34, 130, 0.94],
     ],
   },
   rain: {
     label: 'Rain',
     unit: 'in/hr',
     stops: [
-      [0, 150, 200, 240, 0],
-      [0.02, 150, 200, 240, 0.55],
-      [0.1, 108, 172, 228, 0.75],
-      [0.25, 60, 128, 204, 0.85],
-      [0.5, 34, 92, 166, 0.9],
-      [1, 16, 44, 96, 0.95],
+      [0, 142, 198, 244, 0],
+      [0.02, 142, 198, 244, 0.52],
+      [0.1, 92, 164, 232, 0.74],
+      [0.25, 46, 122, 206, 0.84],
+      [0.5, 28, 86, 168, 0.9],
+      [1, 18, 46, 114, 0.94],
     ],
   },
   snow: {
     label: 'Snow',
     unit: 'in/hr',
     stops: [
-      [0, 205, 185, 232, 0],
-      [0.05, 205, 185, 232, 0.55],
-      [0.5, 176, 148, 214, 0.75],
-      [1, 146, 112, 192, 0.85],
-      [2, 108, 72, 160, 0.9],
-      [3, 68, 40, 112, 0.95],
+      [0, 196, 176, 232, 0],
+      [0.05, 196, 176, 232, 0.52],
+      [0.5, 166, 136, 214, 0.74],
+      [1, 136, 98, 194, 0.84],
+      [2, 104, 62, 166, 0.9],
+      [3, 72, 34, 124, 0.94],
     ],
   },
 }
+
+/** Luminous dark-mode stops stay readable over the dark vector basemap. */
+export const SCALES_DARK: Record<Variable, ScaleSpec> = {
+  wind: {
+    label: 'Wind',
+    unit: 'mph',
+    stops: [
+      [0, 48, 132, 138, 0.35],
+      [15, 56, 178, 172, 0.56],
+      [25, 64, 200, 224, 0.74],
+      [35, 92, 154, 255, 0.84],
+      [45, 172, 114, 255, 0.9],
+      [55, 228, 102, 236, 0.95],
+    ],
+  },
+  rain: {
+    label: 'Rain',
+    unit: 'in/hr',
+    stops: [
+      [0, 64, 156, 255, 0],
+      [0.02, 64, 156, 255, 0.45],
+      [0.1, 50, 173, 255, 0.68],
+      [0.25, 48, 196, 240, 0.8],
+      [0.5, 100, 210, 255, 0.88],
+      [1, 180, 234, 255, 0.94],
+    ],
+  },
+  snow: {
+    label: 'Snow',
+    unit: 'in/hr',
+    stops: [
+      [0, 174, 138, 246, 0],
+      [0.05, 174, 138, 246, 0.48],
+      [0.5, 191, 148, 255, 0.7],
+      [1, 210, 168, 255, 0.82],
+      [2, 228, 196, 255, 0.9],
+      [3, 245, 224, 255, 0.95],
+    ],
+  },
+}
+
+export function getScales(theme: Theme): Record<Variable, ScaleSpec> {
+  return theme === 'dark' ? SCALES_DARK : SCALES_LIGHT
+}
+
+export const SCALES = SCALES_LIGHT
 
 function colorAt(stops: Stop[], value: number): number[] {
   const next = stops.findIndex((stop) => stop[0] >= value)
@@ -59,7 +112,7 @@ function colorAt(stops: Stop[], value: number): number[] {
 
 const STEPS = 512
 
-/** Every colour worked out once, so painting is a table lookup. */
+/** Every colour worked out once per theme, so painting is a table lookup. */
 function colorTable(stops: Stop[]): Uint8ClampedArray {
   const max = stops[stops.length - 1][0]
   const table = new Uint8ClampedArray(STEPS * 4)
@@ -70,12 +123,19 @@ function colorTable(stops: Stop[]): Uint8ClampedArray {
   return table
 }
 
-const TABLES = Object.fromEntries(
-  Object.entries(SCALES).map(([key, { stops }]) => [
-    key,
-    { table: colorTable(stops), max: stops[stops.length - 1][0] },
-  ]),
-) as Record<Variable, { table: Uint8ClampedArray; max: number }>
+function buildTables(scales: Record<Variable, ScaleSpec>) {
+  return Object.fromEntries(
+    Object.entries(scales).map(([key, { stops }]) => [
+      key,
+      { table: colorTable(stops), max: stops[stops.length - 1][0] },
+    ]),
+  ) as Record<Variable, { table: Uint8ClampedArray; max: number }>
+}
+
+const TABLES: Record<Theme, Record<Variable, { table: Uint8ClampedArray; max: number }>> = {
+  light: buildTables(SCALES_LIGHT),
+  dark: buildTables(SCALES_DARK),
+}
 
 const WIDTH = 240
 const toMercator = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))
@@ -129,9 +189,9 @@ export function createRaster(corridor: Corridor) {
   const context = canvas.getContext('2d')!
   const image = context.createImageData(canvas.width, canvas.height)
 
-  function paint(variable: Variable, hour: number) {
+  function paint(variable: Variable, hour: number, theme: Theme = 'light') {
     const values = points.map((p) => p[variable][hour])
-    const { table, max } = TABLES[variable]
+    const { table, max } = TABLES[theme][variable]
     const out = image.data
     for (let pixel = 0; pixel < size; pixel++) {
       let sum = 0

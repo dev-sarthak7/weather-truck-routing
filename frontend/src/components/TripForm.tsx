@@ -1,68 +1,140 @@
-import { useState, type FormEvent } from 'react'
+import { ArrowUpDown, Loader2 } from 'lucide-react'
+import { useRef, type FormEvent } from 'react'
 import type { TripRequest } from '../api'
-import { timeZoneName, toLocalInput } from '../format'
+import DeparturePicker from './DeparturePicker'
+import LocationInput from './LocationInput'
 
 const INTERVALS = [10, 25, 50]
 
-interface Props {
-  busy: boolean
-  onSubmit: (trip: TripRequest) => void
+export interface TripDraft {
+  origin: string
+  destination: string
+  departure: string
+  load: string
+  interval: number
 }
 
-export default function TripForm({ busy, onSubmit }: Props) {
-  const [origin, setOrigin] = useState('Dallas, TX')
-  const [destination, setDestination] = useState('Denver, CO')
-  const [departure, setDeparture] = useState(() => toLocalInput(new Date(Date.now() + 3_600_000)))
-  const [load, setLoad] = useState('35000')
-  const [interval, setInterval] = useState(25)
+interface Props {
+  draft: TripDraft
+  busy: boolean
+  canCancel: boolean
+  onChange: (next: TripDraft) => void
+  onSubmit: (trip: TripRequest) => void
+  onCancel: () => void
+}
+
+export default function TripForm({ draft, busy, canCancel, onChange, onSubmit, onCancel }: Props) {
+  const stopsRef = useRef<HTMLDivElement>(null)
 
   function submit(event: FormEvent) {
     event.preventDefault()
     onSubmit({
-      origin,
-      destination,
-      departure: new Date(departure).toISOString(),
-      load_weight_lb: Number(load),
-      interval_miles: interval,
+      origin: draft.origin,
+      destination: draft.destination,
+      departure: new Date(draft.departure).toISOString(),
+      load_weight_lb: Number(draft.load),
+      interval_miles: draft.interval,
+    })
+  }
+
+  function swapStops() {
+    onChange({
+      ...draft,
+      origin: draft.destination,
+      destination: draft.origin,
     })
   }
 
   return (
     <form className="trip-form" onSubmit={submit}>
-      <label>
-        Origin
-        <input value={origin} onChange={(e) => setOrigin(e.target.value)} placeholder="City or address" required />
-      </label>
-      <label>
-        Destination
-        <input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="City or address" required />
-      </label>
-      <label>
-        <span>
-          Departure <small>your time, {timeZoneName()}</small>
-        </span>
-        <input type="datetime-local" value={departure} onChange={(e) => setDeparture(e.target.value)} required />
-      </label>
-      <label>
-        <span>
-          Load weight <small>pounds of cargo</small>
-        </span>
-        <input type="number" min={0} max={60000} step={1} value={load} onChange={(e) => setLoad(e.target.value)} required />
-      </label>
-      <fieldset>
-        <legend>Check weather every</legend>
+      <div className="stops-group" ref={stopsRef}>
+        <div className="stops-rail" aria-hidden="true">
+          <span className="stop-dot stop-origin" />
+          <span className="stop-line" />
+          <span className="stop-dot stop-dest" />
+        </div>
+        <div className="stops-inputs">
+          <LocationInput
+            label="Origin"
+            placeholder="Origin city or address"
+            value={draft.origin}
+            anchorRef={stopsRef}
+            onChange={(origin) => onChange({ ...draft, origin })}
+          />
+          <div className="stops-divider" />
+          <LocationInput
+            label="Destination"
+            placeholder="Destination city or address"
+            value={draft.destination}
+            anchorRef={stopsRef}
+            onChange={(destination) => onChange({ ...draft, destination })}
+          />
+        </div>
+        <button
+          type="button"
+          className="swap-btn"
+          onClick={swapStops}
+          aria-label="Swap origin and destination"
+          title="Swap origin and destination"
+        >
+          <ArrowUpDown size={14} />
+        </button>
+      </div>
+
+      <div className="field-group">
+        <DeparturePicker
+          value={draft.departure}
+          onChange={(departure) => onChange({ ...draft, departure })}
+        />
+
+        <label className="field">
+          <span className="field-label">
+            <span>Load weight</span>
+            <small>cargo only</small>
+          </span>
+          <span className="input-suffix">
+            <input
+              type="number"
+              min={0}
+              max={60000}
+              step={1}
+              value={draft.load}
+              onChange={(e) => onChange({ ...draft, load: e.target.value })}
+              required
+            />
+            <span aria-hidden="true">lb</span>
+          </span>
+        </label>
+      </div>
+
+      <fieldset className="field">
+        <legend className="field-label">Check weather every</legend>
         <div className="segmented">
           {INTERVALS.map((miles) => (
             <label key={miles}>
-              <input type="radio" name="interval" checked={interval === miles} onChange={() => setInterval(miles)} />
+              <input
+                type="radio"
+                name="interval"
+                checked={draft.interval === miles}
+                onChange={() => onChange({ ...draft, interval: miles })}
+              />
               <span>{miles} mi</span>
             </label>
           ))}
         </div>
       </fieldset>
-      <button type="submit" disabled={busy}>
-        {busy ? 'Finding routes…' : 'Find routes'}
-      </button>
+
+      <div className="form-actions">
+        {canCancel && (
+          <button type="button" className="btn-secondary" onClick={onCancel} disabled={busy}>
+            Cancel
+          </button>
+        )}
+        <button type="submit" className="btn-primary" disabled={busy}>
+          {busy && <Loader2 size={16} className="spin" aria-hidden="true" />}
+          {busy ? 'Finding routes…' : canCancel ? 'Update routes' : 'Find routes'}
+        </button>
+      </div>
     </form>
   )
 }

@@ -46,5 +46,5 @@ REST_FRAMEWORK = {
     "UNAUTHENTICATED_USER": None,
     # The app is public and spends third-party quota, so limit each visitor.
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.AnonRateThrottle"],
-    "DEFAULT_THROTTLE_RATES": {"anon": "30/min"},
+    "DEFAULT_THROTTLE_RATES": {"anon": "30/min", "places": "120/min"},
 }

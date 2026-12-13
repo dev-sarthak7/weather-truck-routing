@@ -1,12 +1,17 @@
 import type { RiskLevel } from './api'
+import type { Theme } from './theme'
 
-/** The only warm colours in the interface. Order matters: safest first. */
-export const RISK: Record<RiskLevel, { label: string; color: string }> = {
-  LOW: { label: 'Low', color: '#2f8f5b' },
-  MODERATE: { label: 'Moderate', color: '#e2a600' },
-  HIGH: { label: 'High', color: '#e8640c' },
-  SEVERE: { label: 'Severe', color: '#c4122f' },
-  NO_TRAVEL: { label: 'No travel', color: '#4a1160' },
+/** Order matters: safest first. Colors stay distinct on both light and dark surfaces. */
+export const RISK: Record<RiskLevel, { label: string; color: string; darkColor: string }> = {
+  LOW: { label: 'Low', color: '#248a3d', darkColor: '#30d158' },
+  MODERATE: { label: 'Moderate', color: '#d99300', darkColor: '#ffd60a' },
+  HIGH: { label: 'High', color: '#e8640c', darkColor: '#ff9f0a' },
+  SEVERE: { label: 'Severe', color: '#d70015', darkColor: '#ff453a' },
+  NO_TRAVEL: { label: 'No travel', color: '#8944ab', darkColor: '#bf5af2' },
 }
 
 export const RISK_LEVELS = Object.keys(RISK) as RiskLevel[]
+
+export function riskColor(level: RiskLevel, theme: Theme = 'light'): string {
+  return theme === 'dark' ? RISK[level].darkColor : RISK[level].color
+}

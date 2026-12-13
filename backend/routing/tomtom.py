@@ -72,6 +72,43 @@ def geocode(query: str) -> Place:
     return Place(best["address"]["freeformAddress"], (best["position"]["lat"], best["position"]["lon"]))
 
 
+def suggest(query: str, limit: int = 5) -> list[dict]:
+    data = _get(
+        f"/search/2/geocode/{quote(query, safe='')}.json",
+        {"limit": limit + 3, "countrySet": "US", "typeahead": "true"},
+    )
+    suggestions: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+    for item in data.get("results", []):
+        address = item.get("address") or {}
+        label = address.get("freeformAddress")
+        position = item.get("position")
+        if not label or not position:
+            continue
+        county = address.get("countrySecondarySubdivision")
+        state = address.get("countrySubdivisionName")
+        municipality = address.get("municipality")
+        parts = []
+        if county and county != municipality:
+            parts.append(f"{county} County" if "County" not in county else county)
+        if state:
+            parts.append(state)
+        subtitle = ", ".join(parts) or "United States"
+        key = (label, subtitle)
+        if key in seen:
+            continue
+        seen.add(key)
+        suggestions.append({
+            "label": label,
+            "subtitle": subtitle,
+            "lat": position["lat"],
+            "lon": position["lon"],
+        })
+        if len(suggestions) >= limit:
+            break
+    return suggestions
+
+
 def calculate_routes(
     stops: list[Point], departure: datetime, load_lb: int, alternatives: int = 0
 ) -> list[Route]:

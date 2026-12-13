@@ -116,3 +116,28 @@ export interface Corridor {
   times: string[]
   points: CorridorPoint[]
 }
+
+export interface PlaceSuggestion {
+  label: string
+  subtitle: string
+  lat: number
+  lon: number
+}
+
+const placeCache = new Map<string, PlaceSuggestion[]>()
+
+export async function suggestPlaces(query: string, signal?: AbortSignal): Promise<PlaceSuggestion[]> {
+  const trimmed = query.trim()
+  if (trimmed.length < 2) return []
+
+  const key = trimmed.toLowerCase()
+  const cached = placeCache.get(key)
+  if (cached) return cached
+
+  const response = await fetch(`/api/places?q=${encodeURIComponent(trimmed)}`, { signal }).catch(() => null)
+  if (!response?.ok) return []
+  const body = (await response.json().catch(() => null)) as { results?: PlaceSuggestion[] } | null
+  const results = Array.isArray(body?.results) ? body.results : []
+  placeCache.set(key, results)
+  return results
+}
