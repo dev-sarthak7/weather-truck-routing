@@ -46,6 +46,14 @@ def _parse(location: dict) -> dict:
     return hourly
 
 
+def _limit_reason(response: requests.Response) -> str:
+    """Says whether the minute, hour or day limit was hit, if the service tells us."""
+    try:
+        return str(response.json()["reason"])
+    except (ValueError, KeyError, TypeError):
+        return "Try again in a minute."
+
+
 def _request(cells: list[Cell], first: int, last: int) -> list[dict]:
     params = {
         "latitude": ",".join(str(lat) for lat, _ in cells),
@@ -64,7 +72,7 @@ def _request(cells: list[Cell], first: int, last: int) -> list[dict]:
     except requests.RequestException:
         raise WeatherError("Could not reach the weather service.") from None
     if response.status_code == 429:
-        raise WeatherError("Weather service limit reached. Try again in a minute.")
+        raise WeatherError(f"Weather service limit reached. {_limit_reason(response)}")
     if not response.ok:
         raise WeatherError(f"Weather request failed with status {response.status_code}.")
 

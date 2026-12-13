@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: weather-truck-routing
+    runtime: docker
+    plan: free
+    region: ohio
+    healthCheckPath: /
+    envVars:
+      - key: TOMTOM_API_KEY
+        sync: false # entered in the dashboard, never committed
+      - key: SECRET_KEY
+        generateValue: true
