@@ -4,16 +4,16 @@ Helps a truck driver pick the safest of up to three routes, using the weather fo
 for the time the truck will actually be at each point. React, Django REST Framework,
 TomTom (geocoding and truck routing) and Open-Meteo (forecasts).
 
-- Live app: _add your Render URL_ (free hosting: the first visit can take about a minute)
+- Live app: https://weather-truck-routing-wuh8.onrender.com/ (free hosting: the first visit can take about a minute)
 - Walkthrough: _add your Loom link_
 
 ## What it does
 
-- Takes origin, destination, departure time and load weight.
+- Takes origin and destination (with US typeahead suggestions via `/api/places`), departure date/time, and cargo load weight.
 - Builds up to three distinct truck routes.
 - Checks the weather every 10, 25 or 50 miles at the estimated arrival time.
 - Rates each checkpoint and recommends a route, saying why.
-- Shows routes, checkpoints, arrival times and risk summaries on a map.
+- Shows routes, checkpoints, arrival times and risk summaries on a map with Light and Dark modes.
 - Draws a wind, rain or snow heatmap along the selected route, 0 to 48 hours from departure.
 
 ## How a request flows
@@ -112,6 +112,7 @@ backend/routing/
   corridor.py             heatmap grid and hourly series
   tomtom.py, weather.py   third-party API clients
 frontend/src/
-  components/             form, route list, checkpoint list, map, weather layer
-  heatmap.ts              grid to image
+  components/             form, autocomplete, glass date picker, routes, checkpoints, map, weather HUD
+  heatmap.ts              grid to image (light and dark palettes)
+  theme.ts                light/dark theme state and system sync
 ```
