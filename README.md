@@ -5,7 +5,8 @@ for the time the truck will actually be at each point. React, Django REST Framew
 TomTom (geocoding and truck routing) and Open-Meteo (forecasts).
 
 - Live app: https://weather-truck-routing-wuh8.onrender.com/ (free hosting: the first visit can take about a minute)
-- Walkthrough: _add your Loom link_
+- Walkthrough (project): https://www.loom.com/share/82386e4c8eeb4ca481f8c187ea22a184
+- Walkthrough (codebase): https://www.loom.com/share/94a93d8a83f540d49049d5f79fd8dc5f
 
 ## What it does
 
